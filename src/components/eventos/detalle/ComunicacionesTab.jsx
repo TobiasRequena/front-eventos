@@ -17,6 +17,8 @@ const DESTINATARIOS_LABEL = {
   inscriptos: 'inscriptos',
   acreditados: 'acreditados',
   referentes: 'referentes',
+  grupos: 'integrantes de grupos',
+  grupos_trabajo: 'integrantes de grupos generados',
 }
 
 function ComunicacionCard({ comunicacion }) {

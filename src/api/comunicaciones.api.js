@@ -19,3 +19,8 @@ export async function enviarMailAusentes(eventoId, { participanteIds, mensaje })
   })
   return data
 }
+// Grupos de inscripción del evento (tabla `grupo`), para elegir destinatarios
+export async function getGruposEvento(eventoId) {
+  const { data } = await httpClient.get(`/eventos/${eventoId}/grupos`)
+  return data.grupos
+}
