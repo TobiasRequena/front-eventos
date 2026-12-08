@@ -14,6 +14,7 @@ import StepPago from '@/pages/inscripcion/steps/StepPago'
 import StepConfirmacion from '@/pages/inscripcion/steps/StepConfirmacion'
 import { InscripcionStepLayout } from '@/components/inscripcion/InscripcionStepLayout'
 import { StepDocumentacion } from '@/pages/inscripcion/steps/StepDocumentacion'
+import { InscripcionBienvenida } from '@/components/inscripcion/InscripcionBienvenida'
 
 function InscripcionSkeleton() {
   return (
@@ -54,6 +55,7 @@ export default function InscripcionPage() {
 
   const [evento, setEvento] = useState(null)
   const [status, setStatus] = useState('loading')
+  const [empezo, setEmpezo] = useState(false)
 
   useEffect(() => {
     if (!codigoEvento) return
@@ -108,6 +110,15 @@ export default function InscripcionPage() {
       </InscripcionLayout>
     )
   }
+  // Quien ya avanzó (progreso guardado en sessionStorage) entra directo al wizard
+  if (!empezo && wizard.pasoActualIndex === 0) {
+    return (
+      <InscripcionLayout>
+        <InscripcionBienvenida evento={evento} onEmpezar={() => setEmpezo(true)} />
+      </InscripcionLayout>
+    )
+  }
+
   const StepComponent = STEP_COMPONENTS[wizard.pasoActual]
 
   return (

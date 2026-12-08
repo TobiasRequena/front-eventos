@@ -1,10 +1,19 @@
 import { useState, useEffect, useMemo } from 'react'
 
+export const PASO_LABELS = {
+  datos_personales: 'Tus datos',
+  grupo: 'Grupo',
+  talleres: 'Talleres',
+  formulario: 'Formulario',
+  documentacion: 'Documentación',
+  pago: 'Pago',
+}
+
 /**
  * Calcula dinámicamente los pasos del wizard según la configuración del evento
  * y el estado acumulado (ej: si el participante es menor, afecta el paso de grupo).
  */
-function calcularPasos(evento, datosWizard) {
+export function calcularPasos(evento, datosWizard) {
   const pasos = ['datos_personales']
 
   if (evento.tiene_grupos || evento.tieneGrupos || (evento.politica_menor && evento.politica_menor !== 'no_aplica') || (evento.politicaMenor && evento.politicaMenor !== 'no_aplica')) {

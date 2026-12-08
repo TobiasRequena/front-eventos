@@ -1,14 +1,6 @@
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
-
-const PASO_LABELS = {
-  datos_personales: 'Tus datos',
-  grupo: 'Grupo',
-  talleres: 'Talleres',
-  formulario: 'Formulario',
-  documentacion: 'Documentación',
-  pago: 'Pago',
-}
+import { PASO_LABELS } from '@/hooks/useInscripcionWizard'
 
 export function WizardProgress({ pasos, indexVisual }) {
   const pasosVisibles = pasos.filter((p) => p !== 'confirmacion')
