@@ -221,27 +221,24 @@ export default function AdminPage() {
               icon={Users}
               label="Usuarios"
               value={stats.usuarios.total.toLocaleString('es-AR')}
-              variacion={stats.usuarios.variacion}
               sublabel={`${stats.usuarios.nuevos} ${stats.usuarios.nuevos === 1 ? 'nuevo' : 'nuevos'}`}
             />
             <KpiCard
               icon={Building2}
               label="Organizaciones"
               value={stats.organizaciones.total.toLocaleString('es-AR')}
-              variacion={stats.organizaciones.variacion}
               sublabel={`${stats.organizaciones.nuevos} ${stats.organizaciones.nuevos === 1 ? 'nueva' : 'nuevas'}`}
             />
             <KpiCard
               icon={CalendarRange}
               label="Eventos activos"
               value={stats.eventos.activos.toLocaleString('es-AR')}
-              variacion={stats.eventos.variacion}
               sublabel={`${stats.eventos.nuevos} ${stats.eventos.nuevos === 1 ? 'nuevo' : 'nuevos'}`}
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <KpiCard icon={UserCheck} label="Inscriptos" value={stats.inscriptos.total.toLocaleString('es-AR')} variacion={stats.inscriptos.variacion} />
-            <KpiCard icon={DollarSign} label="Revenue total" value={`$${stats.revenue.total.toLocaleString('es-AR')}`} variacion={stats.revenue.variacion} />
+            <KpiCard icon={UserCheck} label="Inscriptos" value={stats.inscriptos.total.toLocaleString('es-AR')} />
+            <KpiCard icon={DollarSign} label="Revenue total" value={`$${stats.revenue.total.toLocaleString('es-AR')}`} />
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             <GraficoBarra titulo="Usuarios nuevos" datos={stats.usuarios.evolucion} />
