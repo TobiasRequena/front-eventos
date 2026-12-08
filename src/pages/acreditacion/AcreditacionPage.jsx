@@ -3,6 +3,7 @@ import { useAcreditacion } from '@/hooks/useAcreditacion'
 import { AcreditacionLogin } from '@/pages/acreditacion/AcreditacionLogin'
 import { AcreditacionEscaner } from '@/pages/acreditacion/AcreditacionEscaner'
 import { getEventoPorCodigo } from '@/api/inscripcion.api'
+import { esErrorDeRed, guardarEvento, leerEvento } from '@/lib/acreditacionOffline'
 import { useEffect, useState } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CalendarX2 } from 'lucide-react'
@@ -19,10 +20,16 @@ export default function AcreditacionPage() {
     if (!codigoEvento) return
     getEventoPorCodigo(codigoEvento)
       .then((data) => {
+        guardarEvento(codigoEvento, data)
         setEvento(data)
         setStatus('success')
       })
-      .catch(() => setStatus('error'))
+      .catch((err) => {
+        const guardado = esErrorDeRed(err) && leerEvento(codigoEvento)
+        if (!guardado) return setStatus('error')
+        setEvento(guardado)
+        setStatus('success')
+      })
   }, [codigoEvento])
 
   if (status === 'loading') {

@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { acreditarIndividual, acreditarGrupal } from '@/api/acreditacion.api'
+import { esErrorDeRed, encolar } from '@/lib/acreditacionOffline'
 import {
   Table,
   TableBody,
@@ -65,7 +66,11 @@ export function AcreditacionResultado({ resultado, sesion, evento, onVolver }) {
       setAcreditado(true)
       toast.success(`${participante.nombre} acreditado correctamente.`)
     } catch (err) {
-      if (err?.response?.status === 409) {
+      if (esErrorDeRed(err)) {
+        encolar(evento.id, [participante.id])
+        setAcreditado(true)
+        toast.success(`${participante.nombre} guardado. Se enviará al volver la conexión.`)
+      } else if (err?.response?.status === 409) {
         toast.error('Este participante ya fue acreditado.')
       } else {
         toast.error('No pudimos acreditar al participante.')
@@ -90,7 +95,14 @@ export function AcreditacionResultado({ resultado, sesion, evento, onVolver }) {
       setResultadoGrupal(data.resultados)
       const acreditadosNuevos = data.resultados.filter((r) => r.resultado === 'acreditado').length
       toast.success(`${acreditadosNuevos} integrante${acreditadosNuevos !== 1 ? 's' : ''} acreditado${acreditadosNuevos !== 1 ? 's' : ''}.`)
-    } catch {
+    } catch (err) {
+      if (esErrorDeRed(err)) {
+        const ids = Array.from(seleccionados)
+        encolar(evento.id, ids)
+        setResultadoGrupal(ids.map((participanteId) => ({ participanteId, resultado: 'pendiente' })))
+        toast.success(`${ids.length} guardado${ids.length !== 1 ? 's' : ''}. Se enviará${ids.length !== 1 ? 'n' : ''} al volver la conexión.`)
+        return
+      }
       toast.error('No pudimos acreditar al grupo.')
     } finally {
       setProcesando(false)
@@ -116,7 +128,7 @@ export function AcreditacionResultado({ resultado, sesion, evento, onVolver }) {
                 {participante.nombre} {participante.apellido}
               </p>
               <p className="text-sm text-muted-foreground">
-                DNI {participante.dni} · {participante.es_mayor ? 'Mayor' : 'Menor'} de edad
+                {participante.dni ? `DNI ${participante.dni} · ` : ''}{participante.es_mayor ? 'Mayor' : 'Menor'} de edad
               </p>
             </div>
             {participante.acreditado ? (
@@ -150,14 +162,18 @@ export function AcreditacionResultado({ resultado, sesion, evento, onVolver }) {
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => abrirDrawer(participante.id)}
-            className="flex items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 hover:underline"
-          >
-            <Eye className="h-3.5 w-3.5" />
-            Ver detalle completo
-          </button>
+          {resultado.offline ? (
+            <p className="text-xs text-muted-foreground">Sin conexión: datos de la copia descargada.</p>
+          ) : (
+            <button
+              type="button"
+              onClick={() => abrirDrawer(participante.id)}
+              className="flex items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 hover:underline"
+            >
+              <Eye className="h-3.5 w-3.5" />
+              Ver detalle completo
+            </button>
+          )}
 
           {participante.estado_pago === 'pendiente' && (
             <div className="flex items-center gap-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
@@ -252,7 +268,9 @@ export function AcreditacionResultado({ resultado, sesion, evento, onVolver }) {
                 </span>
                 {r.resultado === 'acreditado'
                   ? <Badge variant="default">Acreditado</Badge>
-                  : <Badge variant="secondary">Ya estaba</Badge>
+                  : r.resultado === 'pendiente'
+                    ? <Badge variant="outline">Pendiente de envío</Badge>
+                    : <Badge variant="secondary">Ya estaba</Badge>
                 }
               </div>
             ))}

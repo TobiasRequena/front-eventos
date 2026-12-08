@@ -20,6 +20,13 @@ export async function escanearQr({ qr, eventoId }) {
   return data
 }
 
+export async function getSnapshotOffline({ eventoId, acreditadorId }) {
+  const { data } = await publicClient.get('/acreditacion/snapshot', {
+    params: { eventoId, acreditadorId },
+  })
+  return data
+}
+
 export async function acreditarIndividual({ participanteId, acreditadorId, eventoId }) {
   const { data } = await publicClient.post('/acreditacion/individual', {
     participanteId,

@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Html5Qrcode } from 'html5-qrcode'
 import { io } from 'socket.io-client'
-import { LogOut, ScanLine, Users, CheckCircle2 } from 'lucide-react'
+import { LogOut, ScanLine, Users, CheckCircle2, WifiOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { escanearQr } from '@/api/acreditacion.api'
+import { escanearQr, getSnapshotOffline, acreditarGrupal } from '@/api/acreditacion.api'
+import {
+  esErrorDeRed, escanearOffline, enviarCola, guardarSnapshot, leerCola,
+} from '@/lib/acreditacionOffline'
 import { AcreditacionResultado } from '@/pages/acreditacion/AcreditacionResultado'
 
 export function AcreditacionEscaner({ evento, sesion, onCerrarSesion }) {
@@ -13,6 +16,8 @@ export function AcreditacionEscaner({ evento, sesion, onCerrarSesion }) {
   const [escaneando, setEscaneando] = useState(false)
   const [totalAcreditados, setTotalAcreditados] = useState(0)
   const [ultimoCheckin, setUltimoCheckin] = useState(null)
+  const [online, setOnline] = useState(navigator.onLine)
+  const [pendientes, setPendientes] = useState(() => leerCola(evento.id).length)
 
   const scannerRef = useRef(null)
   const procesandoRef = useRef(false)
@@ -29,6 +34,28 @@ export function AcreditacionEscaner({ evento, sesion, onCerrarSesion }) {
     })
     return () => socket.disconnect()
   }, [evento.id])
+
+  // Sincronización offline: al abrir y cada vez que vuelve la señal,
+  // primero manda la cola y después baja la copia local actualizada.
+  useEffect(() => {
+    async function sincronizar() {
+      setOnline(navigator.onLine)
+      try {
+        const enviados = await enviarCola(evento.id, sesion.id, acreditarGrupal)
+        if (enviados) toast.success(`${enviados} acreditación${enviados !== 1 ? 'es' : ''} pendiente${enviados !== 1 ? 's' : ''} enviada${enviados !== 1 ? 's' : ''}.`)
+        guardarSnapshot(evento.id, await getSnapshotOffline({ eventoId: evento.id, acreditadorId: sesion.id }))
+      } catch { /* sin señal: se reintenta en el próximo 'online' */ }
+      setPendientes(leerCola(evento.id).length)
+    }
+    const offline = () => setOnline(false)
+    sincronizar()
+    window.addEventListener('online', sincronizar)
+    window.addEventListener('offline', offline)
+    return () => {
+      window.removeEventListener('online', sincronizar)
+      window.removeEventListener('offline', offline)
+    }
+  }, [evento.id, sesion.id])
 
   // Scanner — una sola instancia, nunca se destruye
   useEffect(() => {
@@ -47,12 +74,21 @@ export function AcreditacionEscaner({ evento, sesion, onCerrarSesion }) {
         try {
           await scanner.pause(true)
           setEscaneando(false)
-          const data = await escanearQr({ qr: qrText, eventoId: evento.id })
+          let data
+          try {
+            data = await escanearQr({ qr: qrText, eventoId: evento.id })
+          } catch (err) {
+            if (!esErrorDeRed(err)) throw err
+            data = await escanearOffline(qrText, evento.id)
+            if (!data) throw Object.assign(new Error('offline'), { offlineNoEncontrado: true })
+          }
           setResultado(data)
         } catch (err) {
           procesandoRef.current = false
           const status = err?.response?.status
-          if (status === 404) {
+          if (err.offlineNoEncontrado) {
+            toast.error('Sin conexión: este QR no está en la copia descargada.')
+          } else if (status === 404) {
             toast.error('QR no válido para este evento.')
           } else if (status === 402) {
             const { message, monto } = err.response.data.error
@@ -83,6 +119,7 @@ export function AcreditacionEscaner({ evento, sesion, onCerrarSesion }) {
   function handleVolver() {
     procesandoRef.current = false
     setResultado(null)
+    setPendientes(leerCola(evento.id).length)
     // Reanudar el scanner pausado
     try {
       scannerRef.current?.resume()
@@ -109,6 +146,14 @@ export function AcreditacionEscaner({ evento, sesion, onCerrarSesion }) {
           <p className="text-sm font-medium text-foreground">{evento.nombre}</p>
         </div>
         <div className="flex items-center gap-3">
+          {(!online || pendientes > 0) && (
+            <div className="flex items-center gap-1.5 text-xs text-warning">
+              {!online && <WifiOff className="h-4 w-4" />}
+              {!online && 'Sin conexión'}
+              {!online && pendientes > 0 && ' · '}
+              {pendientes > 0 && `${pendientes} pendiente${pendientes !== 1 ? 's' : ''}`}
+            </div>
+          )}
           {totalAcreditados > 0 && (
             <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <Users className="h-4 w-4" />
