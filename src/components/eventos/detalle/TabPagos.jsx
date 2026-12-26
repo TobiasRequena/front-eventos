@@ -331,7 +331,8 @@ export function TabPagos({ evento, onPagoConfirmado }) {
     if (!evento?.id) return
 
     const socket = io(SOCKET_URL, { transports: ['websocket'] })
-    socket.emit('unirse_evento', evento.id)
+    // En cada conexión, no solo la primera: al reconectarse el server no recuerda la sala
+    socket.on('connect', () => socket.emit('unirse_evento', evento.id))
 
     socket.on('pago:actualizado', (data) => {
       if (data.estado === 'aprobado') {

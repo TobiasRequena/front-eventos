@@ -13,6 +13,16 @@ import {
 } from '@/lib/acreditacionOffline'
 import { AcreditacionResultado } from '@/pages/acreditacion/AcreditacionResultado'
 
+// 'grupal' también es la cola offline, que puede traer gente suelta
+function textoCheckin(checkin) {
+  if (checkin.tipo !== 'grupal') return `${checkin.nombre} ${checkin.apellido}`
+  const { acreditados } = checkin
+  if (acreditados.length === 1) return `${acreditados[0].nombre} ${acreditados[0].apellido}`
+  const { grupo_id } = acreditados[0]
+  const mismoGrupo = grupo_id && acreditados.every((a) => a.grupo_id === grupo_id)
+  return mismoGrupo ? `Grupo de ${acreditados.length} acreditado` : `${acreditados.length} personas acreditadas`
+}
+
 export function AcreditacionEscaner({ evento, sesion, onCerrarSesion }) {
   const [resultado, setResultado] = useState(null)
   const [escaneando, setEscaneando] = useState(false)
@@ -33,10 +43,11 @@ export function AcreditacionEscaner({ evento, sesion, onCerrarSesion }) {
   // Socket.IO — una sola conexión durante toda la vida del componente
   useEffect(() => {
     const socket = io(SOCKET_URL, { transports: ['websocket'] })
-    socket.emit('unirse_evento', evento.id)
+    // En cada conexión, no solo la primera: al reconectarse el server no recuerda la sala
+    socket.on('connect', () => socket.emit('unirse_evento', evento.id))
     socket.on('checkin:nuevo', (data) => {
       setTotalAcreditados(data.totalAcreditados)
-      setUltimoCheckin(data)
+      if (data.cantidad !== 0) setUltimoCheckin(data)
     })
     return () => socket.disconnect()
   }, [evento.id])
@@ -320,9 +331,7 @@ export function AcreditacionEscaner({ evento, sesion, onCerrarSesion }) {
               <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-foreground">
-                  {ultimoCheckin.tipo === 'grupal'
-                    ? `Grupo de ${ultimoCheckin.cantidad} acreditado`
-                    : `${ultimoCheckin.nombre} ${ultimoCheckin.apellido}`}
+                  {textoCheckin(ultimoCheckin)}
                 </p>
                 <p className="text-xs text-muted-foreground">Último check-in</p>
               </div>

@@ -240,6 +240,9 @@ export function TabAcreditacion({ evento, participantesState }) {
 
   const socketRef = useRef(null)
 
+  const recargar = useRef(null)
+  recargar.current = reintentar
+
   const handleCheckin = useRef(null)
   handleCheckin.current = (data) => {
     const payload = Array.isArray(data) ? data[0] : data
@@ -269,8 +272,10 @@ export function TabAcreditacion({ evento, participantesState }) {
     const socket = io(SOCKET_URL, { transports: ['websocket'] })
     socketRef.current = socket
 
-    socket.emit('unirse_evento', evento.id)
-    socket.onAny((event, ...args) => {
+    // En cada conexión, no solo la primera: al reconectarse el server no recuerda la sala
+    socket.on('connect', () => {
+      socket.emit('unirse_evento', evento.id)
+      recargar.current() // trae lo acreditado mientras no había conexión
     })
     socket.on('checkin:nuevo', (data) => handleCheckin.current(data))
 
