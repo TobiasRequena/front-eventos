@@ -17,6 +17,15 @@ import {
 } from '@/components/ui/table'
 import { ParticipanteDrawer } from '@/components/eventos/detalle/ParticipanteDrawer'
 import { useParticipanteDrawer } from '@/hooks/useParticipanteDrawer'
+import { TOKEN_KEY } from '@/api/httpClient'
+import { formatoPesos, formatoVencimiento } from '@/lib/costoEvento'
+
+const ESTADO_CUOTA = {
+  aprobado: { label: 'Pagada', variant: 'default' },
+  en_revision: { label: 'Comprobante cargado', variant: 'outline' },
+  rechazado: { label: 'Rechazada', variant: 'destructive' },
+  pendiente: { label: 'Pendiente', variant: 'secondary' },
+}
 
 const ESTADO_PAGO_CONFIG = {
   no_aplica: { label: 'Sin costo', variant: 'secondary' },
@@ -155,6 +164,20 @@ export function AcreditacionResultado({ resultado, sesion, evento, onVolver }) {
             )}
           </div>
 
+          {!esReferente && grupo?.referente && (
+            <div className="flex items-center gap-2 rounded-md bg-muted p-3 text-sm text-foreground">
+              <User className="h-4 w-4 shrink-0" />
+              Referente: {grupo.referente.nombre} {grupo.referente.apellido} — {grupo.referente.acreditado ? 'ya se acreditó' : 'todavía no se acreditó'}.
+            </div>
+          )}
+
+          {resultado.porDni && (
+            <div className="flex items-center gap-2 rounded-md bg-warning/10 p-3 text-sm text-warning">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              Verificá que el nombre coincida con el documento.
+            </div>
+          )}
+
           {esReferente && grupo?.solicitudesPendientes > 0 && (
             <div className="flex items-center gap-2 rounded-md bg-orange-500/10 p-3 text-sm text-orange-600">
               <AlertCircle className="h-4 w-4 shrink-0" />
@@ -164,7 +187,7 @@ export function AcreditacionResultado({ resultado, sesion, evento, onVolver }) {
 
           {resultado.offline ? (
             <p className="text-xs text-muted-foreground">Sin conexión: datos de la copia descargada.</p>
-          ) : (
+          ) : localStorage.getItem(TOKEN_KEY) && (
             <button
               type="button"
               onClick={() => abrirDrawer(participante.id)}
@@ -179,6 +202,30 @@ export function AcreditacionResultado({ resultado, sesion, evento, onVolver }) {
             <div className="flex items-center gap-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
               <AlertCircle className="h-4 w-4 shrink-0" />
               Tiene pago pendiente.
+            </div>
+          )}
+
+          {resultado.cuotas?.length > 0 && (
+            <div className="space-y-1.5">
+              {resultado.cuotas.map((cuota) => {
+                const estado = ESTADO_CUOTA[cuota.estado] ?? ESTADO_CUOTA.pendiente
+                const vencida = cuota.estado !== 'aprobado' && cuota.vencimiento && new Date(cuota.vencimiento) < new Date()
+                return (
+                  <div key={cuota.id} className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm">
+                    <div>
+                      <p className="font-medium text-foreground">
+                        {resultado.cuotas.length > 1 ? `Cuota ${cuota.numero}/${resultado.cuotas.length}` : 'Pago total'} — {formatoPesos(cuota.monto)}
+                      </p>
+                      {cuota.vencimiento && cuota.estado !== 'aprobado' && (
+                        <p className={vencida ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
+                          {vencida ? 'Venció' : 'Vence'} el {formatoVencimiento(cuota.vencimiento)}
+                        </p>
+                      )}
+                    </div>
+                    <Badge variant={estado.variant} className="shrink-0">{estado.label}</Badge>
+                  </div>
+                )
+              })}
             </div>
           )}
 

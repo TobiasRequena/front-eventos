@@ -5,9 +5,11 @@ import { LogOut, ScanLine, Users, CheckCircle2, WifiOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { escanearQr, getSnapshotOffline, acreditarGrupal } from '@/api/acreditacion.api'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { buscarPorDni, escanearQr, getSnapshotOffline, acreditarGrupal } from '@/api/acreditacion.api'
 import {
-  esErrorDeRed, escanearOffline, enviarCola, guardarSnapshot, leerCola,
+  buscarPorDniOffline, esErrorDeRed, escanearOffline, enviarCola, guardarSnapshot, leerCola,
 } from '@/lib/acreditacionOffline'
 import { AcreditacionResultado } from '@/pages/acreditacion/AcreditacionResultado'
 
@@ -18,6 +20,10 @@ export function AcreditacionEscaner({ evento, sesion, onCerrarSesion }) {
   const [ultimoCheckin, setUltimoCheckin] = useState(null)
   const [online, setOnline] = useState(navigator.onLine)
   const [pendientes, setPendientes] = useState(() => leerCola(evento.id).length)
+
+  const [dni, setDni] = useState('')
+  const [buscando, setBuscando] = useState(false)
+  const [coincidencias, setCoincidencias] = useState([])
 
   const scannerRef = useRef(null)
   const procesandoRef = useRef(false)
@@ -116,15 +122,70 @@ export function AcreditacionEscaner({ evento, sesion, onCerrarSesion }) {
     }
   }, [])
 
-  function handleVolver() {
+  function pausarScanner() {
+    try {
+      scannerRef.current?.pause(true)
+      setEscaneando(false)
+    } catch { /* sin cámara (permiso denegado): se puede buscar por DNI igual */ }
+  }
+
+  function reanudarScanner() {
     procesandoRef.current = false
-    setResultado(null)
-    setPendientes(leerCola(evento.id).length)
-    // Reanudar el scanner pausado
     try {
       scannerRef.current?.resume()
       setEscaneando(true)
     } catch { }
+  }
+
+  function handleVolver() {
+    setResultado(null)
+    setPendientes(leerCola(evento.id).length)
+    reanudarScanner()
+  }
+
+  function mostrarPorDni(data) {
+    setDni('')
+    setCoincidencias([])
+    setResultado(data)
+  }
+
+  async function handleBuscarDni(e) {
+    e.preventDefault()
+    if (procesandoRef.current) return
+    const limpio = dni.replace(/[.\s]/g, '')
+    if (!/^\d{7,8}$/.test(limpio)) {
+      toast.error('Ingresá un DNI válido, de 7 u 8 números.')
+      return
+    }
+    procesandoRef.current = true
+    setBuscando(true)
+    setCoincidencias([])
+    pausarScanner()
+    try {
+      mostrarPorDni(await buscarPorDni({ dni: limpio, eventoId: evento.id, acreditadorId: sesion.id }))
+    } catch (err) {
+      const encontrados = esErrorDeRed(err) ? await buscarPorDniOffline(limpio, evento.id) : []
+      if (encontrados.length === 1) {
+        mostrarPorDni(encontrados[0])
+        return
+      }
+      const status = err?.response?.status
+      if (encontrados.length > 1) setCoincidencias(encontrados)
+      else if (esErrorDeRed(err)) toast.error('Sin conexión: este DNI no está en la copia descargada.')
+      else if (status === 404) toast.error('No hay ningún participante con ese DNI.')
+      else if (status === 403) toast.error('Tu sesión ya no es válida. Salí y volvé a ingresar.')
+      else toast.error('No pudimos buscar el DNI.')
+      reanudarScanner()
+    } finally {
+      setBuscando(false)
+    }
+  }
+
+  function elegirCoincidencia(data) {
+    if (procesandoRef.current) return
+    procesandoRef.current = true
+    pausarScanner()
+    mostrarPorDni(data)
   }
 
   function handleCerrarSesion() {
@@ -192,6 +253,44 @@ export function AcreditacionEscaner({ evento, sesion, onCerrarSesion }) {
           className="w-full max-w-sm overflow-hidden rounded-xl border border-border"
           style={{ minHeight: '300px' }}
         />
+
+        <form onSubmit={handleBuscarDni} className="w-full max-w-sm space-y-2">
+          <Label htmlFor="buscar-dni">¿No tiene el QR? Buscá por DNI</Label>
+          <div className="flex gap-2">
+            <Input
+              id="buscar-dni"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="12345678"
+              value={dni}
+              onChange={(e) => {
+                setDni(e.target.value)
+                setCoincidencias([])
+              }}
+            />
+            <Button type="submit" disabled={buscando || !dni.trim()}>
+              {buscando ? 'Buscando...' : 'Buscar'}
+            </Button>
+          </div>
+          {coincidencias.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">
+                Sin conexión hay más de una coincidencia. Elegí la que figura en el documento:
+              </p>
+              {coincidencias.map((c) => (
+                <Button
+                  key={c.participante.id}
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => elegirCoincidencia(c)}
+                >
+                  {c.participante.nombre} {c.participante.apellido}
+                </Button>
+              ))}
+            </div>
+          )}
+        </form>
 
         {ultimoCheckin && (
           <Card className="w-full max-w-sm">

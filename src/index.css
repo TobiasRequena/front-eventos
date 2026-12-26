@@ -27,6 +27,7 @@
   --color-talita-amarillo: #f5c518;
   --color-talita-rojo: #d93a2e;
   --color-success: oklch(0.63 0.17 149);
+  --color-warning: oklch(0.55 0.15 50);
   --animate-marquee: marquee 40s linear infinite;
   @keyframes marquee {
     from { transform: translateX(0); }

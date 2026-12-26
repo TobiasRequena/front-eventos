@@ -20,6 +20,13 @@ export async function escanearQr({ qr, eventoId }) {
   return data
 }
 
+export async function buscarPorDni({ dni, eventoId, acreditadorId }) {
+  const { data } = await publicClient.get('/acreditacion/escanear', {
+    params: { dni, eventoId, acreditadorId },
+  })
+  return data
+}
+
 export async function getSnapshotOffline({ eventoId, acreditadorId }) {
   const { data } = await publicClient.get('/acreditacion/snapshot', {
     params: { eventoId, acreditadorId },

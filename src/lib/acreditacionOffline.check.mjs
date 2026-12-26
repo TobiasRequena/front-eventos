@@ -1,7 +1,7 @@
 // Autochequeo: node src/lib/acreditacionOffline.check.mjs
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { escanearOffline } from './acreditacionOffline.js'
+import { buscarPorDniOffline, escanearOffline } from './acreditacionOffline.js'
 
 const h = (s) => createHash('sha256').update(s).digest('hex')
 const base = { es_mayor: true, estado_pago: 'aprobado', acreditado: false, autorizacion_pendiente: false, certificado_pendiente: false }
@@ -23,11 +23,30 @@ assert.deepEqual(ref.grupo.integrantes.map((i) => i.id), ['p1', 'p2'])
 assert.equal(ref.grupo.solicitudesPendientes, 2)
 
 const int = await escanearOffline('qr-int', 'e1', snap)
-assert.deepEqual(int.grupo, { id: 'g1', nombre: 'Grupo 1', localidad: 'Rosario' })
+assert.deepEqual(int.grupo, {
+  id: 'g1', nombre: 'Grupo 1', localidad: 'Rosario', referente: { nombre: 'Ana', apellido: 'A', acreditado: false },
+})
+const conRefAcreditado = structuredClone(snap)
+conRefAcreditado.participantes[0].acreditado = true
+assert.equal((await escanearOffline('qr-int', 'e1', conRefAcreditado)).grupo.referente.acreditado, true)
 
 const solo = await escanearOffline('qr-solo', 'e1', snap)
 assert.equal(solo.grupo, null)
 
 assert.equal(await escanearOffline('no-existe', 'e1', snap), null)
 assert.equal(await escanearOffline('qr-ref', 'e1', null), null)
+
+// DNI: una coincidencia, ninguna, dos, y copias sin dni_hash5
+const conDni = structuredClone(snap)
+conDni.participantes[1].dni_hash5 = h('12345678').slice(0, 5)
+const [porDni, ...resto] = await buscarPorDniOffline('12345678', 'e1', conDni)
+assert.equal(porDni.participante.id, 'p2')
+assert.equal(porDni.porDni, true)
+assert.equal(porDni.participante.dni_hash5, undefined)
+assert.equal(resto.length, 0)
+assert.deepEqual(await buscarPorDniOffline('87654321', 'e1', conDni), [])
+conDni.participantes[3].dni_hash5 = h('12345678').slice(0, 5)
+assert.equal((await buscarPorDniOffline('12345678', 'e1', conDni)).length, 2)
+assert.deepEqual(await buscarPorDniOffline('12345678', 'e1', snap), [])
+assert.deepEqual(await buscarPorDniOffline('12345678', 'e1', null), [])
 console.log('acreditacionOffline OK')

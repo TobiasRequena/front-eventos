@@ -62,8 +62,22 @@ export async function escanearOffline(qr, eventoId, snapshot = leerSnapshot(even
   if (!snapshot) return null
   const hash = await sha256(qr)
   const p = snapshot.participantes.find((x) => x.qr_hash === hash)
-  if (!p) return null
+  return p ? armarResultado(p, snapshot) : null
+}
 
+/**
+ * Busca un DNI en la copia local. La copia trae solo el comienzo del hash,
+ * así que puede coincidir más de una persona: devuelve todas.
+ */
+export async function buscarPorDniOffline(dni, eventoId, snapshot = leerSnapshot(eventoId)) {
+  if (!snapshot) return []
+  const hash5 = (await sha256(dni)).slice(0, 5)
+  return snapshot.participantes
+    .filter((x) => x.dni_hash5 === hash5)
+    .map((p) => ({ ...armarResultado(p, snapshot), porDni: true }))
+}
+
+function armarResultado(p, snapshot) {
   const g = p.grupo_id ? snapshot.grupos[p.grupo_id] : null
   let grupo = null
   if (g && p.rol_grupo === 'responsable') {
@@ -78,7 +92,13 @@ export async function escanearOffline(qr, eventoId, snapshot = leerSnapshot(even
         )),
     }
   } else if (g && ['integrante', 'autoinscripto'].includes(p.rol_grupo)) {
-    grupo = { id: p.grupo_id, nombre: g.nombre, localidad: g.localidad }
+    const ref = snapshot.participantes.find((x) => x.grupo_id === p.grupo_id && x.rol_grupo === 'responsable' && x.en_grupo)
+    grupo = {
+      id: p.grupo_id,
+      nombre: g.nombre,
+      localidad: g.localidad,
+      referente: ref ? { nombre: ref.nombre, apellido: ref.apellido, acreditado: ref.acreditado } : null,
+    }
   }
 
   const participante = {
