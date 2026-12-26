@@ -43,22 +43,44 @@ export function AcreditacionEscaner({ evento, sesion, onCerrarSesion }) {
 
   // Sincronización offline: al abrir y cada vez que vuelve la señal,
   // primero manda la cola y después baja la copia local actualizada.
+  // El evento 'online' puede llegar antes de que la red responda (o no llegar),
+  // así que mientras quede algo sin sincronizar se reintenta solo.
   useEffect(() => {
+    let enCurso = false
+    let faltaCopia = true
+    let proximoIntento = 0
+
     async function sincronizar() {
       setOnline(navigator.onLine)
+      if (enCurso) return
+      enCurso = true
       try {
         const enviados = await enviarCola(evento.id, sesion.id, acreditarGrupal)
         if (enviados) toast.success(`${enviados} acreditación${enviados !== 1 ? 'es' : ''} pendiente${enviados !== 1 ? 's' : ''} enviada${enviados !== 1 ? 's' : ''}.`)
+        setPendientes(leerCola(evento.id).length)
         guardarSnapshot(evento.id, await getSnapshotOffline({ eventoId: evento.id, acreditadorId: sesion.id }))
-      } catch { /* sin señal: se reintenta en el próximo 'online' */ }
+        faltaCopia = false
+      } catch (err) {
+        // Si el server contestó con error, esperar más para no gastar el límite de pedidos
+        proximoIntento = Date.now() + (esErrorDeRed(err) ? 0 : 60000)
+      }
+      enCurso = false
       setPendientes(leerCola(evento.id).length)
+    }
+    const alVolver = () => {
+      faltaCopia = true
+      sincronizar()
     }
     const offline = () => setOnline(false)
     sincronizar()
-    window.addEventListener('online', sincronizar)
+    const reintento = setInterval(() => {
+      if ((faltaCopia || leerCola(evento.id).length > 0) && Date.now() >= proximoIntento) sincronizar()
+    }, 5000)
+    window.addEventListener('online', alVolver)
     window.addEventListener('offline', offline)
     return () => {
-      window.removeEventListener('online', sincronizar)
+      clearInterval(reintento)
+      window.removeEventListener('online', alVolver)
       window.removeEventListener('offline', offline)
     }
   }, [evento.id, sesion.id])

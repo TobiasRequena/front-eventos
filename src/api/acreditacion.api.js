@@ -30,6 +30,7 @@ export async function buscarPorDni({ dni, eventoId, acreditadorId }) {
 export async function getSnapshotOffline({ eventoId, acreditadorId }) {
   const { data } = await publicClient.get('/acreditacion/snapshot', {
     params: { eventoId, acreditadorId },
+    timeout: 30000,
   })
   return data
 }
@@ -50,7 +51,7 @@ export async function acreditarGrupal({ participanteIds, acreditadorId, eventoId
     acreditadorId,
     eventoId,
     puntoAccesoId: null,
-  })
+  }, { timeout: 15000 }) // con señal débil el pedido puede quedar colgado; reenviar es seguro
   return data
 }
 
