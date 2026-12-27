@@ -34,6 +34,27 @@ export function encolar(eventoId, ids) {
   if (snap) guardarSnapshot(eventoId, snap)
 }
 
+/** Lo acreditado con señal también va a la copia local: si después se corta, no figura "sin acreditar". */
+export function marcarAcreditados(eventoId, ids) {
+  const snap = leerSnapshot(eventoId)
+  if (!snap) return
+  const set = new Set(ids)
+  for (const p of snap.participantes) if (set.has(p.id)) p.acreditado = true
+  escribir(k('snapshot', eventoId), snap)
+}
+
+/** El server todavía no conoce lo encolado: lo marca en su respuesta. */
+export function aplicarCola(data, ids) {
+  const cola = new Set(ids)
+  const marcar = (p) => (cola.has(p.id) ? { ...p, acreditado: true } : p)
+  const { participante, grupo } = data
+  return {
+    ...data,
+    participante: marcar(participante),
+    grupo: grupo?.integrantes ? { ...grupo, integrantes: grupo.integrantes.map(marcar) } : grupo,
+  }
+}
+
 /**
  * Envía toda la cola en una sola acreditación grupal. Lo que ya estaba
  * acreditado vuelve como 'ya_acreditado', así que reenviar es seguro.

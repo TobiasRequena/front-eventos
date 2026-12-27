@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { buscarPorDni, escanearQr, getSnapshotOffline, acreditarGrupal } from '@/api/acreditacion.api'
 import {
-  buscarPorDniOffline, esErrorDeRed, escanearOffline, enviarCola, guardarSnapshot, leerCola,
+  aplicarCola, buscarPorDniOffline, esErrorDeRed, escanearOffline, enviarCola, guardarSnapshot, leerCola, marcarAcreditados,
 } from '@/lib/acreditacionOffline'
 import { AcreditacionResultado } from '@/pages/acreditacion/AcreditacionResultado'
 
@@ -48,6 +48,7 @@ export function AcreditacionEscaner({ evento, sesion, onCerrarSesion }) {
     socket.on('checkin:nuevo', (data) => {
       setTotalAcreditados(data.totalAcreditados)
       if (data.cantidad !== 0) setUltimoCheckin(data)
+      marcarAcreditados(evento.id, data.tipo === 'grupal' ? data.acreditados.map((a) => a.participanteId) : [data.participanteId])
     })
     return () => socket.disconnect()
   }, [evento.id])
@@ -115,7 +116,7 @@ export function AcreditacionEscaner({ evento, sesion, onCerrarSesion }) {
           setEscaneando(false)
           let data
           try {
-            data = await escanearQr({ qr: qrText, eventoId: evento.id })
+            data = aplicarCola(await escanearQr({ qr: qrText, eventoId: evento.id }), leerCola(evento.id))
           } catch (err) {
             if (!esErrorDeRed(err)) throw err
             data = await escanearOffline(qrText, evento.id)
@@ -195,7 +196,8 @@ export function AcreditacionEscaner({ evento, sesion, onCerrarSesion }) {
     setCoincidencias([])
     pausarScanner()
     try {
-      mostrarPorDni(await buscarPorDni({ dni: limpio, eventoId: evento.id, acreditadorId: sesion.id }))
+      const data = await buscarPorDni({ dni: limpio, eventoId: evento.id, acreditadorId: sesion.id })
+      mostrarPorDni(aplicarCola(data, leerCola(evento.id)))
     } catch (err) {
       const encontrados = esErrorDeRed(err) ? await buscarPorDniOffline(limpio, evento.id) : []
       if (encontrados.length === 1) {

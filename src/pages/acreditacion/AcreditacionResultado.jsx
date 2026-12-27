@@ -6,7 +6,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { acreditarIndividual, acreditarGrupal } from '@/api/acreditacion.api'
-import { esErrorDeRed, encolar } from '@/lib/acreditacionOffline'
+import { esErrorDeRed, encolar, marcarAcreditados } from '@/lib/acreditacionOffline'
 import {
   Table,
   TableBody,
@@ -72,6 +72,7 @@ export function AcreditacionResultado({ resultado, sesion, evento, onVolver }) {
         acreditadorId: sesion.id,
         eventoId: evento.id,
       })
+      marcarAcreditados(evento.id, [participante.id])
       setAcreditado(true)
       toast.success(`${participante.nombre} acreditado correctamente.`)
     } catch (err) {
@@ -80,7 +81,8 @@ export function AcreditacionResultado({ resultado, sesion, evento, onVolver }) {
         setAcreditado(true)
         toast.success(`${participante.nombre} guardado. Se enviará al volver la conexión.`)
       } else if (err?.response?.status === 409) {
-        toast.error('Este participante ya fue acreditado.')
+        // 409 también es "acreditaciones cerradas": mostrar el motivo real
+        toast.error(err.response.data?.error?.message ?? 'No pudimos acreditar al participante.')
       } else {
         toast.error('No pudimos acreditar al participante.')
       }
@@ -101,6 +103,7 @@ export function AcreditacionResultado({ resultado, sesion, evento, onVolver }) {
         acreditadorId: sesion.id,
         eventoId: evento.id,
       })
+      marcarAcreditados(evento.id, data.resultados.filter((r) => r.resultado !== 'no_encontrado').map((r) => r.participanteId))
       setResultadoGrupal(data.resultados)
       const acreditadosNuevos = data.resultados.filter((r) => r.resultado === 'acreditado').length
       toast.success(`${acreditadosNuevos} integrante${acreditadosNuevos !== 1 ? 's' : ''} acreditado${acreditadosNuevos !== 1 ? 's' : ''}.`)
@@ -112,7 +115,7 @@ export function AcreditacionResultado({ resultado, sesion, evento, onVolver }) {
         toast.success(`${ids.length} guardado${ids.length !== 1 ? 's' : ''}. Se enviará${ids.length !== 1 ? 'n' : ''} al volver la conexión.`)
         return
       }
-      toast.error('No pudimos acreditar al grupo.')
+      toast.error((err?.response?.status === 409 && err.response.data?.error?.message) || 'No pudimos acreditar al grupo.')
     } finally {
       setProcesando(false)
     }

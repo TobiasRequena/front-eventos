@@ -1,7 +1,7 @@
 // Autochequeo: node src/lib/acreditacionOffline.check.mjs
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { buscarPorDniOffline, escanearOffline } from './acreditacionOffline.js'
+import { aplicarCola, buscarPorDniOffline, escanearOffline, guardarSnapshot, marcarAcreditados } from './acreditacionOffline.js'
 
 const h = (s) => createHash('sha256').update(s).digest('hex')
 const base = { es_mayor: true, estado_pago: 'aprobado', acreditado: false, autorizacion_pendiente: false, certificado_pendiente: false }
@@ -49,4 +49,20 @@ conDni.participantes[3].dni_hash5 = h('12345678').slice(0, 5)
 assert.equal((await buscarPorDniOffline('12345678', 'e1', conDni)).length, 2)
 assert.deepEqual(await buscarPorDniOffline('12345678', 'e1', snap), [])
 assert.deepEqual(await buscarPorDniOffline('12345678', 'e1', null), [])
+
+// Acreditado con señal: la copia local tiene que enterarse
+const store = {}
+globalThis.localStorage = { getItem: (c) => store[c] ?? null, setItem: (c, v) => { store[c] = v } }
+marcarAcreditados('e1', ['p2']) // sin copia no rompe
+guardarSnapshot('e1', structuredClone(conDni))
+marcarAcreditados('e1', ['p2'])
+assert.equal((await escanearOffline('qr-int', 'e1')).participante.acreditado, true)
+assert.equal((await escanearOffline('qr-solo', 'e1')).participante.acreditado, false)
+
+// Encolado sin enviar: la respuesta del server se corrige
+const conCola = aplicarCola(ref, ['p1', 'p2'])
+assert.equal(conCola.participante.acreditado, true)
+assert.deepEqual(conCola.grupo.integrantes.map((i) => i.acreditado), [true, true])
+assert.equal(aplicarCola(solo, ['p1']).participante.acreditado, false)
+assert.equal(aplicarCola(int, []).grupo, int.grupo)
 console.log('acreditacionOffline OK')
